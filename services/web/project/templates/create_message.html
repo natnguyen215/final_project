@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Create Message{% endblock %}
+{% block content %}
+<h1>Create Message</h1>
+<form method="post" action="{{ url_for('create_message') }}">
+  <p>
+    <textarea name="text" rows="4" cols="40"></textarea>
+  </p>
+  <button type="submit">Post</button>
+</form>
+{% endblock %}

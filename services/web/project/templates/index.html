@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1>Messages</h1>
+<ul class="tweets">
+  {% for tweet in tweets %}
+  <li>
+    <strong>{{ tweet.screen_name or "unknown" }}</strong>
+    <time>{{ tweet.created_at }}</time>
+    <p>{{ tweet.text }}</p>
+  </li>
+  {% else %}
+  <li>No messages yet.</li>
+  {% endfor %}
+</ul>
+<nav class="pagination">
+  {% if page > 1 %}
+  <a href="{{ url_for('index', page=page - 1) }}">Newer</a>
+  {% endif %}
+  {% if has_next %}
+  <a href="{{ url_for('index', page=page + 1) }}">Older</a>
+  {% endif %}
+</nav>
+{% endblock %}

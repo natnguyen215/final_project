@@ -23,7 +23,11 @@ jobs:
           SQL_PORT=5432
           DATABASE=postgres
           APP_FOLDER=/usr/src/app
+          SECRET_KEY=ci-secret-key
           EOF
 
-      - name: Build development services
-        run: docker compose -f docker-compose.yml build
+      - name: Install linting tools
+        run: pip install flake8==6.0.0
+
+      - name: Build and test development services
+        run: bash test.sh
