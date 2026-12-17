@@ -2,8 +2,9 @@
 
 `001_app_schema.sql` runs automatically every time the `web` container
 starts (`python manage.py migrate`).  It is idempotent and safe to apply
-to an already-initialized database.  It only creates the `credentials`
-table and the tweet/user sequences, so it never builds a heavy index.
+to an already-initialized database.  It creates any missing base tables
+(`users`, `tweets`, `credentials`), the required extensions and the
+tweet/user sequences, so it never builds a heavy index.
 
 A freshly created database additionally runs
 `services/pg_normalized_batch/schema-app.sql` and

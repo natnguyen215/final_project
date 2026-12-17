@@ -22,8 +22,11 @@ def migrate():
         print("applying " + os.path.basename(path))
         with open(path, encoding="utf-8") as handle:
             statement = handle.read()
-        with db.engine.begin() as connection:
-            connection.exec_driver_sql(statement)
+        try:
+            with db.engine.begin() as connection:
+                connection.exec_driver_sql(statement)
+        except Exception as error:
+            print("failed " + os.path.basename(path) + ": " + str(error))
 
 
 if __name__ == "__main__":
