@@ -9,7 +9,12 @@ cookies=$(mktemp)
 
 flake8 services/web/project
 
-curl -fsS --retry 10 --retry-connrefused --max-time 10 "$url/"
+for _ in $(seq 1 60); do
+    curl -fsS --max-time 5 "$url/" > /dev/null 2>&1 && break
+    sleep 2
+done
+
+curl -fsS --max-time 10 "$url/"
 
 curl -fsS "$url/login"
 curl -fsS "$url/create_account"
