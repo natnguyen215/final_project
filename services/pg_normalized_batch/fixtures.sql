@@ -24,3 +24,8 @@ SELECT setval(
     (SELECT MAX(id_tweets) FROM tweets) + 1,
     false
 );
+
+-- pg_trgm vocabulary used by the /search spelling suggestions
+INSERT INTO search_terms (word)
+SELECT word FROM ts_stat($$SELECT to_tsvector('english', text) FROM tweets$$)
+ON CONFLICT DO NOTHING;

@@ -4,6 +4,14 @@ CREATE TABLE IF NOT EXISTS credentials (
     password_hash TEXT NOT NULL
 );
 
+-- pg_trgm vocabulary for the /search spelling suggestions
+CREATE TABLE IF NOT EXISTS search_terms (
+    word TEXT PRIMARY KEY
+);
+
+CREATE INDEX IF NOT EXISTS search_terms_word_trgm_idx
+    ON search_terms USING gin (word gin_trgm_ops);
+
 CREATE SEQUENCE IF NOT EXISTS users_id_users_seq;
 
 CREATE SEQUENCE IF NOT EXISTS tweets_id_tweets_seq;

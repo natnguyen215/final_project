@@ -1,0 +1,11 @@
+FROM postgis/postgis:17-3.7
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-17-rum \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /tmp/db
+
+# base Twitter schema plus the application schema; no development fixtures
+COPY schema.sql /docker-entrypoint-initdb.d/01.sql
+COPY schema-app.sql /docker-entrypoint-initdb.d/02.sql

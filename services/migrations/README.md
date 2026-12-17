@@ -3,8 +3,13 @@
 `001_app_schema.sql` runs automatically every time the `web` container
 starts (`python manage.py migrate`).  It is idempotent and safe to apply
 to an already-initialized database.  It creates any missing base tables
-(`users`, `tweets`, `credentials`), the required extensions and the
-tweet/user sequences, so it never builds a heavy index.
+(`users`, `tweets`, `credentials`), `search_terms` (the `pg_trgm`
+vocabulary behind the `/search` suggestions), the required extensions and
+the tweet/user sequences, so it never builds a heavy index.
+
+`search_terms` is only filled when `tweets` holds at most 1000 rows, i.e.
+on the small development fixtures.  On the large twitter database the
+vocabulary is built once by hand, so startup never scans the tweets table.
 
 A freshly created database additionally runs
 `services/pg_normalized_batch/schema-app.sql` and
@@ -44,3 +49,10 @@ an explicit manual step.
 Loading test data into an empty database is also a manual step, e.g.
 
     pg_dump -t users -t tweets twitter_postgres_indexes | psql target
+
+## Large database migrations
+
+`production-manual.sql` in this directory is applied by hand, once, to the
+existing large twitter database.  It is additive, idempotent and uses
+`CREATE INDEX CONCURRENTLY`; see `DEPLOY.md` for the exact commands and the
+disk/time requirements.

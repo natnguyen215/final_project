@@ -1,4 +1,5 @@
 import os
+from html import escape
 
 
 from flask import (
@@ -28,6 +29,15 @@ db = SQLAlchemy(app)
 PAGE_SIZE = 20
 
 
+def escape_headline(headline):
+    """Escape tweet text and restore ts_headline's <mark> markers."""
+    return (
+        escape(headline)
+        .replace("@@@HLSTART@@@", "<mark>")
+        .replace("@@@HLEND@@@", "</mark>")
+    )
+
+
 def load_current_user():
     user_id = session.get("user_id")
     if user_id is None:
@@ -53,23 +63,23 @@ def index():
     if page < 1:
         page = 1
     offset = (page - 1) * PAGE_SIZE
-    tweets = db.session.execute(
+    rows = db.session.execute(
         sql_text(
             "SELECT t.id_tweets, t.created_at, t.text,"
             " u.screen_name, u.name"
             " FROM tweets t"
             " LEFT JOIN users u ON u.id_users = t.id_users"
             " WHERE t.text IS NOT NULL"
-            " ORDER BY t.created_at DESC"
+            " ORDER BY t.created_at DESC, t.id_tweets DESC"
             " LIMIT :limit OFFSET :offset"
         ),
-        {"limit": PAGE_SIZE, "offset": offset},
+        {"limit": PAGE_SIZE + 1, "offset": offset},
     ).fetchall()
     return render_template(
         "index.html",
-        tweets=tweets,
+        tweets=rows[:PAGE_SIZE],
         page=page,
-        has_next=len(tweets) == PAGE_SIZE,
+        has_next=len(rows) > PAGE_SIZE,
     )
 
 
@@ -189,42 +199,46 @@ def search():
         page = 1
     tweets = []
     suggestions = []
+    has_next = False
     if query:
         offset = (page - 1) * PAGE_SIZE
-        tweets = db.session.execute(
+        rows = db.session.execute(
             sql_text(
                 "SELECT t.id_tweets, t.created_at, u.screen_name,"
                 " ts_headline('english', t.text,"
-                " websearch_to_tsquery('english', :hquery),"
-                " 'StartSel=<mark>, StopSel=</mark>') AS headline,"
-                " ts_rank(to_tsvector('english', t.text),"
-                " websearch_to_tsquery('english', :rquery)) AS rank"
+                " websearch_to_tsquery('english', :query),"
+                " 'StartSel=@@@HLSTART@@@, StopSel=@@@HLEND@@@')"
+                " AS headline"
                 " FROM tweets t"
                 " LEFT JOIN users u ON u.id_users = t.id_users"
                 " WHERE to_tsvector('english', t.text) @@"
-                " websearch_to_tsquery('english', :wquery)"
-                " ORDER BY rank DESC, t.created_at DESC"
+                " websearch_to_tsquery('english', :query)"
+                " ORDER BY to_tsvector('english', t.text)"
+                " <=> websearch_to_tsquery('english', :query),"
+                " t.created_at DESC, t.id_tweets DESC"
                 " LIMIT :limit OFFSET :offset"
             ),
-            {
-                "hquery": query,
-                "rquery": query,
-                "wquery": query,
-                "limit": PAGE_SIZE,
-                "offset": offset,
-            },
+            {"query": query, "limit": PAGE_SIZE + 1, "offset": offset},
         ).fetchall()
-        if not tweets:
+        has_next = len(rows) > PAGE_SIZE
+        tweets = [
+            {
+                "id_tweets": row.id_tweets,
+                "created_at": row.created_at,
+                "screen_name": row.screen_name,
+                "headline": escape_headline(row.headline),
+            }
+            for row in rows[:PAGE_SIZE]
+        ]
+        if not tweets and page == 1:
             suggestions = db.session.execute(
                 sql_text(
-                    "SELECT word, similarity(word, :squery) AS sim"
-                    " FROM ts_stat("
-                    "'SELECT to_tsvector(''english'', text)"
-                    " FROM tweets')"
-                    " WHERE similarity(word, :tquery) > 0.3"
-                    " ORDER BY sim DESC LIMIT 5"
+                    "SELECT word FROM search_terms"
+                    " WHERE word % :query AND word <> lower(:query)"
+                    " ORDER BY similarity(word, :query) DESC, word"
+                    " LIMIT 5"
                 ),
-                {"squery": query, "tquery": query},
+                {"query": query},
             ).fetchall()
     return render_template(
         "search.html",
@@ -232,7 +246,7 @@ def search():
         tweets=tweets,
         suggestions=suggestions,
         page=page,
-        has_next=len(tweets) == PAGE_SIZE,
+        has_next=has_next,
     )
 
 

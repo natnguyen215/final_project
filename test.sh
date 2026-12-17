@@ -4,52 +4,115 @@ set -euxo pipefail
 compose=(docker compose -p natnguyen_finaltest)
 url=http://localhost:1143
 cookies=$(mktemp)
+suffix=$$
+token="zz$suffix"
+name="tester$suffix"
+
+on_exit() {
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "test.sh failed with status $status"
+        "${compose[@]}" logs --no-color || true
+    fi
+    rm -f "$cookies"
+    exit "$status"
+}
+trap on_exit EXIT
+
+code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@"; }
+auth() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+    -c "$cookies" -b "$cookies" "$@"; }
+psql() { "${compose[@]}" exec -T db psql -U hello_flask -d hello_flask_dev \
+    -tA -v ON_ERROR_STOP=1 "$@"; }
 
 "${compose[@]}" up --build -d
 
 flake8 services/web/project
 
+# wait for the server, but stop retrying as soon as it answers at all
 for _ in $(seq 1 60); do
-    curl -fsS --max-time 5 "$url/" > /dev/null 2>&1 && break
+    if [ "$(code "$url/")" != "000" ]; then
+        break
+    fi
     sleep 2
 done
+[ "$(code "$url/")" = "200" ]
 
-curl -fsS --max-time 10 "$url/"
+# ------------------------------------------------- schema and indexes
+[ "$(psql -c "SELECT count(*) FROM pg_extension WHERE extname IN ('rum','pg_trgm');")" = "2" ]
+[ "$(psql -c "SELECT count(*) FROM pg_indexes WHERE indexname IN ('tweets_text_rum_idx','search_terms_word_trgm_idx');")" = "2" ]
+psql -c "SELECT id_users FROM users LIMIT 1;
+         SELECT id_tweets, id_users, created_at, text FROM tweets LIMIT 1;
+         SELECT id_users, username FROM credentials LIMIT 1;" > /dev/null
 
-curl -fsS "$url/login"
-curl -fsS "$url/create_account"
-curl -fsS "$url/search"
-curl -fsS "$url/search?query=coronavirus"
-curl -fsS "$url/search?query=hello+world"
-curl -fsS "$url/search?query=coronavirs"
+# -------------------------------------------------------- anonymous
+[ "$(code "$url/")" = "200" ]
+[ "$(code "$url/search")" = "200" ]
+[ "$(code "$url/login")" = "200" ]
+[ "$(code "$url/create_account")" = "200" ]
+[ "$(code "$url/create_message")" = "302" ]
+[ "$(code -X POST -d "text=nope$suffix" "$url/create_message")" = "302" ]
+[[ "$(curl -fsS --max-time 10 "$url/")" != *"nope$suffix"* ]]
 
-curl -fsS -c "$cookies" -b "$cookies" -X POST \
-    -d "username=tester&password=secret&password2=secret" \
-    "$url/create_account"
+# ------------------------------------- accounts, sessions, validation
+[[ "$(curl -fsS -L -c "$cookies" -b "$cookies" --max-time 10 \
+    -d "username=$name&password=secret&password2=secret" \
+    "$url/create_account")" == *"Messages"* ]]
+[[ "$(curl -fsS -c "$cookies" -b "$cookies" --max-time 10 \
+    -d "username=$name&password=secret&password2=secret" \
+    "$url/create_account")" == *"already taken"* ]]
+[[ "$(curl -fsS -c "$cookies" -b "$cookies" --max-time 10 \
+    -d "username=other$suffix&password=secret&password2=nope" \
+    "$url/create_account")" == *"do not match"* ]]
 
-curl -fsS -c "$cookies" -b "$cookies" -X POST \
-    -d "username=tester&password=secret" "$url/login"
+[ "$(auth "$url/logout")" = "302" ]
+[ "$(auth "$url/create_message")" = "302" ]
 
-curl -fsS -c "$cookies" -b "$cookies" "$url/logout"
+[[ "$(curl -fsS -c "$cookies" -b "$cookies" --max-time 10 \
+    -d "username=$name&password=wrong" "$url/login")" == *"Incorrect"* ]]
+[ "$(auth "$url/create_message")" = "302" ]
 
-curl -fsS -c "$cookies" -b "$cookies" -X POST \
-    -d "username=tester&password=secret" "$url/login"
+curl -fsS -c "$cookies" -b "$cookies" --max-time 10 \
+    -d "username=$name&password=secret" "$url/login"
+[ "$(auth "$url/create_message")" = "200" ]
 
-curl -fsS -c "$cookies" -b "$cookies" -X POST \
-    -d "text=hello+from+the+test+suite" "$url/create_message"
+# --------------------------------------- messages and 20-per-page paging
+curl -fsS -c "$cookies" -b "$cookies" --max-time 10 \
+    --data-urlencode "text=xss$suffix alert <b>alert</b>" \
+    "$url/create_message" > /dev/null
 
-curl -fsS -c "$cookies" -b "$cookies" "$url/" \
-    | grep "hello from the test suite" > /dev/null
+for i in $(seq 1 21); do
+    curl -fsS -c "$cookies" -b "$cookies" --max-time 10 \
+        -d "text=$token-$i" "$url/create_message" > /dev/null
+done
 
-curl -fsS "$url/search?query=hello" | grep "<mark>" > /dev/null
+home=$(curl -fsS --max-time 10 "$url/")
+[[ "$home" == *"$token-21<"* ]]
+[[ "$home" == *"$token-2<"* ]]
+[[ "$home" != *"$token-1<"* ]]
+[[ "$(curl -fsS --max-time 10 "$url/?page=2")" == *"$token-1<"* ]]
 
-curl -fsS "$url/?page=2"
-curl -fsS "$url/search?query=hello&page=2"
+# ------------------------------------ search: relevance and highlighting
+hit=$(curl -fsS --max-time 10 "$url/search?query=coronavirus")
+[[ "$hit" == *"<mark>coronavirus</mark>"* ]]
+[[ "$hit" != *"Did you mean"* ]]
 
-"${compose[@]}" exec -T db \
-    psql -U hello_flask -d hello_flask_dev \
-    -v ON_ERROR_STOP=1 \
-    -c 'SELECT * FROM users LIMIT 1;' \
-    -c 'SELECT * FROM tweets LIMIT 1;' \
-    -c 'SELECT * FROM credentials LIMIT 1;' \
-    -c '\dx'
+multi=$(curl -fsS --max-time 10 "$url/search?query=hello+world")
+[[ "$multi" == *"<mark>hello</mark>"* ]]
+[[ "$multi" == *"from alice"* ]]
+
+marked=$(curl -fsS --max-time 10 "$url/search?query=alert")
+[[ "$marked" == *"<mark>alert</mark>"* ]]
+[[ "$marked" != *"<b>"* ]]
+
+s1=$(curl -fsS --max-time 10 "$url/search?query=$token")
+[[ "$s1" == *"</mark>-21</p>"* ]]
+[[ "$s1" != *"</mark>-1</p>"* ]]
+[[ "$(curl -fsS --max-time 10 "$url/search?query=$token&page=2")" == *"</mark>-1</p>"* ]]
+
+# --------------------------------------------------- spelling suggestions
+miss=$(curl -fsS --max-time 10 "$url/search?query=coronavirs")
+[[ "$miss" == *"Did you mean"* ]]
+[[ "$miss" == *">coronavirus</a>"* ]]
+[[ "$miss" != *">coronavirs</a>"* ]]
+[[ "$(curl -fsS --max-time 10 "$url/search?query=coronavirs&page=2")" != *"Did you mean"* ]]
