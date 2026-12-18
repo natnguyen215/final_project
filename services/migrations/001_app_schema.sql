@@ -40,8 +40,8 @@ $$;
  * The /search spelling suggestions read from this vocabulary.  Building it
  * tokenizes every tweet, so it only happens when the tweets table is small
  * (the development fixtures).  The LIMIT keeps the check cheap on the large
- * twitter database, where the vocabulary is built once by hand with
- * production-manual.sql instead.
+ * twitter database, where the vocabulary is built once by hand instead
+ * (see DEPLOY.md).
  */
 DO $$
 BEGIN
@@ -49,7 +49,7 @@ BEGIN
        AND (SELECT count(*) FROM (SELECT 1 FROM tweets LIMIT 1001) AS small) < 1001
     THEN
         INSERT INTO search_terms (word)
-        SELECT word FROM ts_stat('SELECT to_tsvector(''english'', text) FROM tweets')
+        SELECT word FROM ts_stat('SELECT to_tsvector(''simple'', text) FROM tweets')
         ON CONFLICT DO NOTHING;
     END IF;
 END

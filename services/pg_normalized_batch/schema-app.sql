@@ -21,7 +21,7 @@ ALTER TABLE users ADD CONSTRAINT users_pkey PRIMARY KEY (id_users);
 ALTER TABLE tweets ADD CONSTRAINT tweets_pkey PRIMARY KEY (id_tweets);
 
 CREATE INDEX IF NOT EXISTS tweets_created_at_idx
-    ON tweets (created_at DESC);
+    ON tweets (created_at DESC, id_tweets DESC);
 
 CREATE INDEX IF NOT EXISTS tweets_text_rum_idx
     ON tweets USING rum (to_tsvector('english', text) rum_tsvector_ops);

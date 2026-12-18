@@ -35,16 +35,13 @@ service at it by overriding `DATABASE_URL`, e.g.
 
     DATABASE_URL=postgresql://postgres:pass@host:5432/twitter_postgres_indexes
 
-Then run the following **once**, manually, after the duplicate
-`id_tweets` rows have been removed (the batch loader can insert the same
-tweet more than once):
-
-    psql twitter_postgres_indexes -f services/pg_normalized_batch/schema-app.sql
-
-This creates the `credentials` table, the sequences, the primary keys,
-the `created_at` index and the RUM index used by `/search`.  Do not let
-the automatic migration build these on the large database; keep that as
-an explicit manual step.
+`services/pg_normalized_batch/schema-app.sql` is for **freshly created**
+databases only: it adds the `users`/`tweets` primary keys and builds the
+`created_at` and RUM indexes, none of which may be run against the large
+database.  There, apply `services/migrations/production-manual.sql` by hand
+**once** instead; `DEPLOY.md` has the exact command and the disk/time
+requirements.  The automatic migration is safe to run against the large
+database: it only creates what is missing and never builds an index.
 
 Loading test data into an empty database is also a manual step, e.g.
 
@@ -56,3 +53,9 @@ Loading test data into an empty database is also a manual step, e.g.
 existing large twitter database.  It is additive, idempotent and uses
 `CREATE INDEX CONCURRENTLY`; see `DEPLOY.md` for the exact commands and the
 disk/time requirements.
+
+The vocabulary it inserts is built with the `english` configuration, so the
+stored words are stemmed lexemes.  The application and the development
+fixtures build the vocabulary with `simple` instead.  `production-manual.sql`
+is preserved as applied; making an already-migrated database match is a
+separate manual step, documented under "Expensive operations" in `DEPLOY.md`.

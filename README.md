@@ -2,7 +2,14 @@
 
 [![Development Build](https://github.com/natnguyen215/flask-on-docker/actions/workflows/python-app.yml/badge.svg)](https://github.com/natnguyen215/flask-on-docker/actions/workflows/python-app.yml)
 
-A Flask application containerized with Docker using PostgreSQL, Gunicorn, and Nginx. The application supports static files and image uploads.
+A Twitter clone built with Flask, PostgreSQL, Gunicorn and Nginx.  Accounts
+and passwords live in `credentials`, messages are rows of the `tweets` table,
+and the home feed, login, account creation, posting and full text search all
+run against those tables.
+
+`/search` uses a RUM index for relevance ordering, `ts_headline` highlighting
+and a `pg_trgm` vocabulary for spelling suggestions.  Every query is
+parameterized.
 
 ## Demo
 
@@ -10,7 +17,23 @@ A Flask application containerized with Docker using PostgreSQL, Gunicorn, and Ng
 
 ## Environment setup
 
-Create the following sample environment file in the root of the repository before starting the application.
+Development reads the committed `.env.dev`; it contains no secrets and needs
+no setup.
+
+Production reads two files in the repository root:
+
+### `.env.prod`
+
+```text
+FLASK_APP=project/__init__.py
+FLASK_DEBUG=0
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DBNAME
+SQL_HOST=HOST
+SQL_PORT=5432
+DATABASE=postgres
+APP_FOLDER=/home/app/web
+SECRET_KEY=<random string, 32+ bytes>
+```
 
 ### `.env.prod.db`
 
@@ -20,7 +43,9 @@ POSTGRES_PASSWORD=
 POSTGRES_DB=
 ```
 
-This file is excluded from version control.
+`.env.prod.db` is excluded from version control.  Keep `.env.prod` out of git
+as well.  `DEPLOY.md` documents the production setup in more detail, including
+running against the existing large twitter database.
 
 ## Running the application
 
@@ -37,13 +62,7 @@ cd flask-on-docker
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-### 3. Create the database
-
-```bash
-docker compose -f docker-compose.prod.yml exec web python manage.py create_db
-```
-
-### 4. Open the application
+### 3. Open the application
 
 On the server, the application is available at:
 
@@ -51,21 +70,21 @@ On the server, the application is available at:
 http://localhost:1143
 ```
 
-The upload page is available at:
-
-```text
-http://localhost:1143/upload
-```
-
 If using a server, portforwarding will need to be done.
 
-From the web interface:
+The routes are:
 
-1. Select an image from your computer.
-2. Submit the upload form.
-3. Visit `/media/<filename>` to view the uploaded file.
+| route | purpose |
+|---|---|
+| `/` | the 20 most recent messages, with newer/older links |
+| `/login`, `/logout` | log in and clear the session |
+| `/create_account` | register, with duplicate-username and mismatch errors |
+| `/create_message` | post a message (login required) |
+| `/search` | RUM full text search, relevance ordering, highlighting, suggestions |
 
-### 5. Check static files
+The tutorial's `/upload` and `/media/<filename>` routes are still present.
+
+### 4. Check static files
 
 The example static file is available at:
 
@@ -73,11 +92,13 @@ The example static file is available at:
 http://localhost:1143/static/hello.txt
 ```
 
-### 6. Stop the application
+### 5. Stop the application
 
 ```bash
-docker compose -f docker-compose.prod.yml down -v
+docker compose -f docker-compose.prod.yml down
 ```
+
+The named volumes keep the database.
 
 ## Development
 
@@ -87,16 +108,25 @@ To build and run the development version:
 docker compose up -d --build
 ```
 
-Create the development database with:
+The schema and the fixtures (3 users, 3 tweets) are loaded into the
+`postgres17_data` volume the first time the `db` service starts, and the `web`
+service applies `services/migrations/001_app_schema.sql` on every start.  There
+is no `create_db` step.
+
+Run the end to end test suite against it with:
 
 ```bash
-docker compose exec web python manage.py create_db
+bash test.sh
 ```
 
 Stop the development containers with:
 
 ```bash
-docker compose down -v
+docker compose down
 ```
 
-The GitHub Actions workflow automatically verifies that the development Docker configuration builds successfully.
+The named volume keeps the database.
+
+The GitHub Actions workflow builds both the development and the production
+Docker configurations, brings the containers up and runs `test.sh` and
+`test-prod.sh`.

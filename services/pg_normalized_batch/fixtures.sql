@@ -25,7 +25,8 @@ SELECT setval(
     false
 );
 
--- pg_trgm vocabulary used by the /search spelling suggestions
+-- Words for the /search spelling suggestions, kept as written ("simple")
+-- so that suggestions are real words instead of stemmed lexemes.
 INSERT INTO search_terms (word)
-SELECT word FROM ts_stat($$SELECT to_tsvector('english', text) FROM tweets$$)
+SELECT word FROM ts_stat($$SELECT to_tsvector('simple', text) FROM tweets$$)
 ON CONFLICT DO NOTHING;

@@ -43,6 +43,7 @@ Development:
 
     docker compose up --build -d      # http://localhost:1143
     bash test.sh                      # full end-to-end suite
+    bash test-prod.sh                 # production stack smoke test
     docker compose down               # the postgres17_data volume is kept
 
 Production:
@@ -50,6 +51,14 @@ Production:
     docker compose -f docker-compose.prod.yml up -d --build
     docker compose -f docker-compose.prod.yml logs -f web
     docker compose -f docker-compose.prod.yml down   # postgres_data_prod is kept
+
+When production should talk to a database that already runs in its own
+compose project, use `docker-compose.existing.yml` instead.  It starts only
+`web` and `nginx`, attaches them to that database's network and never runs a
+migration:
+
+    DATABASE_URL=... SQL_HOST=... EXISTING_DB_NETWORK=... \
+        docker compose -f docker-compose.existing.yml up -d
 
 nginx publishes port 1143 and proxies to gunicorn (`web:5000`).  The database
 is PostgreSQL 17 with PostGIS, `rum` and `pg_trgm`
@@ -102,6 +111,21 @@ only built by hand; the automatic migration
 (`services/migrations/001_app_schema.sql`) runs on every container start but
 skips the build whenever `tweets` holds more than 1000 rows, so it never scans
 the large table.
+
+`production-manual.sql` is preserved exactly as it was originally applied, so
+the vocabulary it inserts uses the `english` configuration and therefore holds
+stemmed lexemes.  The application and the development fixtures build the
+vocabulary with `simple` instead, so that suggestions are real words.  Making
+an already-migrated database match is a separate manual step.  It touches only
+`search_terms`, which is read solely by `/search`, so the site can stay up:
+
+    DELETE FROM search_terms;
+    INSERT INTO search_terms (word)
+    SELECT word FROM ts_stat($$SELECT to_tsvector('simple', text) FROM tweets$$)
+    ON CONFLICT DO NOTHING;
+
+Run those two statements against the large database once, through `psql`:
+the vocabulary build reads every tweet, so see the timing table above.
 
 ## Rubric checklist
 
