@@ -1,6 +1,6 @@
-# Flask on Docker
+# Twitter Clone
 
-[![Development Build](https://github.com/natnguyen215/flask-on-docker/actions/workflows/python-app.yml/badge.svg)](https://github.com/natnguyen215/flask-on-docker/actions/workflows/python-app.yml)
+[![Development Build](https://github.com/natnguyen215/final_project/actions/workflows/python-app.yml/badge.svg)](https://github.com/natnguyen215/final_project/actions/workflows/python-app.yml)
 
 A Twitter clone built with Flask, PostgreSQL, Gunicorn and Nginx.  Accounts
 and passwords live in `credentials`, messages are rows of the `tweets` table,
@@ -52,8 +52,8 @@ running against the existing large twitter database.
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/natnguyen215/flask-on-docker.git
-cd flask-on-docker
+git clone https://github.com/natnguyen215/final_project.git
+cd final_project
 ```
 
 ### 2. Build and start the production services

@@ -67,5 +67,5 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS search_terms_word_trgm_idx
 -- Spelling vocabulary for /search.  Reads every tweet once; re-run it when
 -- the tweets table grows a lot.  It is deliberately never run at startup.
 INSERT INTO search_terms (word)
-SELECT word FROM ts_stat($$SELECT to_tsvector('english', text) FROM tweets$$)
+SELECT word FROM ts_stat($$SELECT to_tsvector('simple', text) FROM tweets$$)
 ON CONFLICT DO NOTHING;
