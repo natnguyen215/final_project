@@ -31,4 +31,6 @@ jobs:
         run: pip install flake8==6.0.0
 
       - name: Build and test development services
+        env:
+          FRESH_TEST: 1
         run: bash test.sh

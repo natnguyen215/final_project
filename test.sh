@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-compose=(docker compose -p natnguyen_finaltest)
-url=http://localhost:1143
+if [ -n "${FRESH_TEST:-}" ]; then
+    project="fresh_$$"
+    port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1]); s.close()')
+    export WEB_PORT="$port"
+    compose=(docker compose -p "$project")
+    url="http://localhost:$port"
+else
+    compose=(docker compose -p natnguyen_finaltest)
+    url=http://localhost:1143
+fi
+
 cookies=$(mktemp)
 suffix=$$
 token="zz$suffix"
