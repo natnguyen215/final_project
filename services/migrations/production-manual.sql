@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS search_terms (
     word TEXT PRIMARY KEY
 );
 
+CREATE INDEX CONCURRENTLY IF NOT EXISTS users_id_users_idx
+    ON users (id_users);
+
 /*
  * The accounts created by the web application need user/tweet ids that do
  * not collide with the ids already in the large database, so the sequences
@@ -55,7 +58,7 @@ $$;
 
 -- Indexes used by the routes.  Expensive; see DEPLOY.md for timings.
 CREATE INDEX CONCURRENTLY IF NOT EXISTS tweets_created_at_idx
-    ON tweets (created_at DESC);
+    ON tweets (created_at DESC, id_tweets DESC);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS tweets_text_rum_idx
     ON tweets USING rum (to_tsvector('english', text) rum_tsvector_ops);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS search_terms_word_trgm_idx
