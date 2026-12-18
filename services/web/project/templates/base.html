@@ -5,55 +5,78 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Twitter Clone{% endblock %}</title>
   <style>
-    :root { --fg: #222; --muted: #767676; --line: #ddd; --accent: #1a5fb4; }
+    :root { --fg: #222; --muted: #767676; --line: #e2e4e8; --bg: #f4f5f6; --accent: #1a5fb4; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 0 1rem 3rem;
-      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem 1rem 3rem;
+      background: var(--bg);
       color: var(--fg);
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    main, body > nav, .flashes { max-width: 750px; margin: 0 auto; }
-    body > nav {
+    .page {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 2rem 1.5rem;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+    .page > nav {
       display: flex;
       flex-wrap: wrap;
       gap: 0 1.5rem;
-      padding: 1rem 0;
+      padding: 1.25rem 0;
       border-bottom: 1px solid var(--line);
+      font-weight: 600;
     }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    h1 { font-size: 1.5rem; margin: 1.5rem 0 1rem; }
+    h1 { font-size: 1.4rem; margin: 1.75rem 0 1rem; }
     ul.tweets { list-style: none; margin: 0; padding: 0; }
-    ul.tweets li { padding: 1rem 0; border-bottom: 1px solid var(--line); }
-    ul.tweets strong { display: block; }
-    ul.tweets time { color: var(--muted); font-size: 0.85rem; }
+    ul.tweets li { padding: 1.1rem 0; border-bottom: 1px solid var(--line); }
+    ul.tweets li:last-child { border-bottom: 0; }
+    ul.tweets strong { display: block; font-size: 0.95rem; }
+    ul.tweets time { color: var(--muted); font-size: 0.8rem; }
     ul.tweets p { margin: 0.35rem 0 0; overflow-wrap: anywhere; }
-    .flashes { list-style: none; margin: 1rem auto; padding: 0.5rem 1rem; border: 1px solid var(--line); }
-    form p { margin: 0.75rem 0; }
-    label { display: block; font-size: 0.9rem; color: var(--muted); }
+    .flashes {
+      list-style: none;
+      margin: 1.25rem 0 0;
+      padding: 0.75rem 1rem;
+      background: #eef4fb;
+      border: 1px solid #cfe0f5;
+      border-radius: 4px;
+    }
+    form p { margin: 0.9rem 0; }
+    label { display: block; margin-bottom: 0.25rem; font-size: 0.9rem; color: var(--muted); }
     input, textarea {
       width: 100%;
-      padding: 0.5rem;
+      padding: 0.5rem 0.6rem;
       font: inherit;
+      color: inherit;
       border: 1px solid var(--line);
-      border-radius: 3px;
+      border-radius: 4px;
     }
+    input:focus, textarea:focus { outline: 2px solid #cfe0f5; border-color: var(--accent); }
     button {
+      padding: 0.5rem 1.1rem;
       font: inherit;
-      padding: 0.5rem 1rem;
       color: #fff;
       background: var(--accent);
       border: 0;
-      border-radius: 3px;
+      border-radius: 4px;
       cursor: pointer;
     }
-    .pagination { display: flex; gap: 1rem; margin: 1.5rem 0; }
-    .suggestions { color: var(--muted); }
+    button:hover { background: #14498a; }
+    .pagination { display: flex; gap: 0.75rem; margin: 1.5rem 0 0; }
+    .pagination a { padding: 0.4rem 0.9rem; border: 1px solid var(--line); border-radius: 4px; }
+    .pagination a:hover { text-decoration: none; border-color: var(--accent); }
+    .suggestions { color: var(--muted); font-size: 0.95rem; }
     mark { background: #fff3a0; }
   </style>
 </head>
 <body>
+<div class="page">
 <nav>
   <a href="{{ url_for('index') }}">Home</a>
   <a href="{{ url_for('search') }}">Search</a>
