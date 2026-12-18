@@ -66,6 +66,16 @@ psql -c "SELECT id_users FROM users LIMIT 1;
 [ "$(code -X POST -d "text=nope$suffix" "$url/create_message")" = "302" ]
 [[ "$(curl -fsS --max-time 10 "$url/")" != *"nope$suffix"* ]]
 
+# ------------------------------------------------------- sql injection
+# user input must reach postgres as bind parameters, never as sql text
+[[ "$(curl -fsS -c "$cookies" -b "$cookies" --max-time 10 \
+    -d "username=x'&password=x" "$url/login")" == *"Incorrect"* ]]
+[ "$(auth "$url/create_message")" = "302" ]
+
+[ "$(code --get --data-urlencode "query=coronavirus'" "$url/search")" = "200" ]
+[ "$(code --get --data-urlencode "query=x'; DROP TABLE tweets; --" "$url/search")" = "200" ]
+[ "$(psql -c "SELECT count(*) FROM pg_tables WHERE tablename = 'tweets';")" = "1" ]
+
 # ------------------------------------- accounts, sessions, validation
 [[ "$(curl -fsS -L -c "$cookies" -b "$cookies" --max-time 10 \
     -d "username=$name&password=secret&password2=secret" \

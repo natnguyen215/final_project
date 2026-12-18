@@ -12,6 +12,7 @@ from flask import (
 )
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text as sql_text
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import (
     check_password_hash,
     generate_password_hash,
@@ -47,6 +48,12 @@ def load_current_user():
         {"user_id": user_id},
     )
     return result.fetchone()
+
+
+def should_suggest(query):
+    """Spelling suggestions only make sense for mostly-alphabetic words."""
+    letters = sum(1 for char in query if char.isalpha())
+    return letters >= 3 and letters * 2 >= len(query)
 
 
 @app.context_processor
@@ -137,33 +144,39 @@ def create_account():
         elif existing is not None:
             flash("Username is already taken")
         else:
-            user_id = db.session.execute(
-                sql_text("SELECT nextval('users_id_users_seq')")
-            ).scalar()
-            db.session.execute(
-                sql_text(
-                    "INSERT INTO users"
-                    " (id_users, created_at, screen_name, name)"
-                    " VALUES (:user_id, now(), :name, :name)"
-                ),
-                {"user_id": user_id, "name": username},
-            )
-            db.session.execute(
-                sql_text(
-                    "INSERT INTO credentials"
-                    " (id_users, username, password_hash)"
-                    " VALUES (:user_id, :username, :password_hash)"
-                ),
-                {
-                    "user_id": user_id,
-                    "username": username,
-                    "password_hash": generate_password_hash(password),
-                },
-            )
-            db.session.commit()
-            session.clear()
-            session["user_id"] = user_id
-            return redirect(url_for("index"))
+            try:
+                user_id = db.session.execute(
+                    sql_text("SELECT nextval('users_id_users_seq')")
+                ).scalar()
+                db.session.execute(
+                    sql_text(
+                        "INSERT INTO users"
+                        " (id_users, created_at, screen_name, name)"
+                        " VALUES (:user_id, now(), :name, :name)"
+                    ),
+                    {"user_id": user_id, "name": username},
+                )
+                db.session.execute(
+                    sql_text(
+                        "INSERT INTO credentials"
+                        " (id_users, username, password_hash)"
+                        " VALUES (:user_id, :username, :password_hash)"
+                    ),
+                    {
+                        "user_id": user_id,
+                        "username": username,
+                        "password_hash": generate_password_hash(password),
+                    },
+                )
+                db.session.commit()
+            except IntegrityError:
+                # a concurrent request created the same username first
+                db.session.rollback()
+                flash("Username is already taken")
+            else:
+                session.clear()
+                session["user_id"] = user_id
+                return redirect(url_for("index"))
     return render_template("create_account.html")
 
 
@@ -252,6 +265,7 @@ def search():
                 sql_text(
                     "SELECT word FROM search_terms"
                     " WHERE word % :query AND word <> lower(:query)"
+                    " AND word ~ '^[a-z]+$'"
                     " ORDER BY similarity(word, :query) DESC, word"
                     " LIMIT 5"
                 ),
