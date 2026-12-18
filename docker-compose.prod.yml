@@ -8,7 +8,6 @@ services:
     command: gunicorn --bind 0.0.0.0:5000 manage:app
     volumes:
       - static_volume:/home/app/web/project/static
-      - media_volume:/home/app/web/project/media
       - ./services/migrations:/home/app/web/migrations
     expose:
       - 5000
@@ -30,7 +29,6 @@ services:
     build: ./services/nginx
     volumes:
       - static_volume:/home/app/web/project/static
-      - media_volume:/home/app/web/project/media
     ports:
       - "${PROD_PORT:-1143}:80"
     depends_on:
@@ -38,4 +36,3 @@ services:
 volumes:
   postgres_data_prod:
   static_volume:
-  media_volume:

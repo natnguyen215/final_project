@@ -82,8 +82,6 @@ The routes are:
 | `/create_message` | post a message (login required) |
 | `/search` | RUM full text search, relevance ordering, highlighting, suggestions |
 
-The tutorial's `/upload` and `/media/<filename>` routes are still present.
-
 ### 4. Check static files
 
 The example static file is available at:
