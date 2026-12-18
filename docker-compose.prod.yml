@@ -16,13 +16,19 @@ services:
     environment:
       RUN_MIGRATIONS: "1"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
   db:
     build:
       context: ./services/pg_normalized_batch
       dockerfile: Dockerfile.prod
     volumes:
       - postgres_data_prod:/var/lib/postgresql/data/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     env_file:
       - ${DB_ENV_FILE:-./.env.prod.db}
   nginx:

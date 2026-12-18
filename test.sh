@@ -42,8 +42,8 @@ psql() { "${compose[@]}" exec -T db psql -U hello_flask -d hello_flask_dev \
 flake8 services/web/project
 
 # wait for the server, but stop retrying as soon as it answers at all
-for _ in $(seq 1 60); do
-    if [ "$(code "$url/")" != "000" ]; then
+for _ in $(seq 1 90); do
+    if [ "$(code "$url/")" = "200" ]; then
         break
     fi
     sleep 2
