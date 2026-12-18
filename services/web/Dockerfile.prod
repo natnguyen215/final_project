@@ -24,7 +24,7 @@ RUN flake8 --ignore=E501,F401 --exclude=env .
 
 # install python dependencies
 COPY ./requirements.txt .
-RUN pip wheel --no-cache-dir --no-deps --wheel-dir /usr/src/app/wheels -r requirements.txt
+RUN pip wheel --no-cache-dir --wheel-dir /usr/src/app/wheels -r requirements.txt
 
 
 #########
@@ -51,7 +51,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends netcat-openbsd
 COPY --from=builder /usr/src/app/wheels /wheels
 COPY --from=builder /usr/src/app/requirements.txt .
 RUN pip install --upgrade pip
-RUN pip install --no-cache-dir /wheels/*
+RUN pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.txt
 
 # copy entrypoint-prod.sh
 COPY ./entrypoint.prod.sh $APP_HOME

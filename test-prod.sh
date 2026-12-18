@@ -58,7 +58,7 @@ code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@"; }
 
 # wait for the server, but stop retrying as soon as it answers at all
 for _ in $(seq 1 90); do
-    if [ "$(code "$url/")" != "000" ]; then
+    if [ "$(code "$url/")" = "200" ]; then
         break
     fi
     sleep 2
