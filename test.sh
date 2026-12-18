@@ -23,6 +23,9 @@ on_exit() {
         echo "test.sh failed with status $status"
         "${compose[@]}" logs --no-color || true
     fi
+    if [ -n "${FRESH_TEST:-}" ]; then
+        "${compose[@]}" down --volumes --remove-orphans || true
+    fi
     rm -f "$cookies"
     exit "$status"
 }

@@ -34,3 +34,6 @@ jobs:
         env:
           FRESH_TEST: 1
         run: bash test.sh
+
+      - name: Build and test production services
+        run: bash test-prod.sh

@@ -1,0 +1,57 @@
+version: '3.8'
+
+# Run the production web application against an already-running database that
+# holds the existing twitter dataset.  This file is used by hand, never by the
+# automatic migrations:
+#
+#     DATABASE_URL=postgresql://user:pass@twitter-db:5432/twitter_postgres_indexes \
+#     SQL_HOST=twitter-db EXISTING_DB_NETWORK=twitter_default \
+#     docker compose -f docker-compose.existing.yml up -d
+#
+# The network must already exist and must be the one the database container is
+# attached to.  No database container is started here, no migration runs, and
+# the database itself is never modified.
+
+services:
+  web:
+    build:
+      context: ./services/web
+      dockerfile: Dockerfile.prod
+    command: gunicorn --bind 0.0.0.0:5000 manage:app
+    volumes:
+      - static_volume:/home/app/web/project/static
+      - media_volume:/home/app/web/project/media
+    expose:
+      - 5000
+    environment:
+      FLASK_APP: project/__init__.py
+      FLASK_DEBUG: "0"
+      APP_FOLDER: /home/app/web
+      DATABASE: postgres
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to the existing database}
+      SQL_HOST: ${SQL_HOST:?set SQL_HOST to the existing database host}
+      SQL_PORT: ${SQL_PORT:-5432}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+      RUN_MIGRATIONS: "0"
+    networks:
+      - existing
+  nginx:
+    build: ./services/nginx
+    volumes:
+      - static_volume:/home/app/web/project/static
+      - media_volume:/home/app/web/project/media
+    ports:
+      - "${PROD_PORT:-1143}:80"
+    depends_on:
+      - web
+    networks:
+      - existing
+
+volumes:
+  static_volume:
+  media_volume:
+
+networks:
+  existing:
+    external: true
+    name: ${EXISTING_DB_NETWORK:?set EXISTING_DB_NETWORK to the database network}
